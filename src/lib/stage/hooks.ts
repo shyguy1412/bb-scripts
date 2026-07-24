@@ -5,52 +5,89 @@ import { Dispatch } from 'react';
 
 type UseStateState<T> = {
     value: T;
+    dependencies?: string[];
     id: string;
 };
 
-export const useState =
-    (ns: NS) => <T>(initial: T | (() => T)): [T, Dispatch<T>, string] => {
-        let init = false;
-        const { state, commit } = useHookState<UseStateState<T>>(ns, () => (init = true, {
+export type State<T = any> = {
+    get(): T;
+    set(v: T): void;
+    refresh: () => void;
+    [ID_SYMBOL]: () => string;
+};
+
+const ID_SYMBOL = Symbol();
+//only take functions
+//inject deps into function
+//make value hidden my symbol so no outside access possible
+
+export const useState = (ns: NS) =>
+<T>(
+    initial: T | (() => T),
+    dependencies?: State[],
+    log = false,
+): State<T> => {
+    let init = false;
+    const hookState: HookState<UseStateState<T>> = useHookState<UseStateState<T>>(
+        ns,
+        () => (init = true, {
             value: typeof initial == 'function' ? (initial as any)() : initial,
             id: crypto.randomUUID(),
-        }));
+        }),
+    );
 
-        if (init && typeof initial == 'function') {
-            commit();
-        }
+    if (init && typeof initial == 'function') {
+        hookState.commit();
+    }
 
-        return [state.value, (value) => {
-            state.value = value;
-            state.id = crypto.randomUUID();
-            commit();
-        }, state.id];
+    const state: State<T> = {
+        get: () => hookState.state.value,
+        set: (value: T) => {
+            hookState.state.value = value;
+            hookState.state.id = crypto.randomUUID();
+            hookState.patch();
+        },
+        refresh: () => {
+            hookState.state.dependencies = [crypto.randomUUID()];
+            hookState.commit();
+        },
+        [ID_SYMBOL]: () => hookState.state.id,
     };
+
+    if (dependencyCheck(hookState, dependencies ?? []) || init) {
+        return state;
+    }
+
+    hookState.state.value = typeof initial == 'function' ? (initial as any)() : initial;
+    hookState.state.id = crypto.randomUUID();
+
+    if (typeof initial == 'function') {
+        hookState.commit();
+    } else {
+        hookState.patch();
+    }
+
+    return state;
+};
 
 type MaybeAsyncCallback = (() => Promise<unknown>) | (() => unknown);
 type Void<T> = T extends Promise<any> ? Promise<void> : void;
-type UseEffectState = undefined | string[];
+type UseEffectState = { dependencies?: string[] };
 
 export const useEffect = (ns: NS) =>
 <T extends MaybeAsyncCallback>(
     cb: T,
-    dependencies?: string[],
+    dependencies?: State[],
 ): Void<ReturnType<T>> => {
     const hookState: HookState<UseEffectState> = useHookState<UseEffectState>(
         ns,
-        () => undefined,
+        () => ({}),
     );
 
-    if (
-        hookState.state &&
-        hookState.state.length == dependencies?.length &&
-        dependencies.every((id, i) => hookState.state![i] == id)
-    ) {
-        //@ts-ignore result cached
+    if (dependencyCheck(hookState, dependencies)) {
+        //@ts-ignore
         return;
     }
-    hookState.state = dependencies;
-    hookState.patch();
 
     const result = cb();
 
@@ -64,27 +101,10 @@ export const useEffect = (ns: NS) =>
 };
 
 export const useComputed =
-    (ns: NS) => <T>(compute: () => T, dependencies: string[]): T => {
-        const hookState: HookState<T | undefined> = useHookState<T | undefined>(
-            ns,
-            () => undefined,
-        );
-
-        let computed = hookState.state;
-        useEffect(ns)(() => {
-            hookState.state = compute();
-            hookState.commit();
-        }, dependencies);
-
-        return computed!;
+    (ns: NS) => <T>(compute: () => T, dependencies: State[], log = false): State<T> => {
+        let state = useState(ns)(compute, dependencies, log);
+        return state;
     };
-
-export const useDynamic: (ns: NS) => ReturnType<typeof createDynamicContext> = (ns: NS) =>
-    createDynamicContext(ns);
-
-export const useLoop = (ns: NS) => (delay = 0) => {
-    useGlobalState(ns, () => {}, true, delay);
-};
 
 type PollState<T> = {
     poll: PollReady<T> | PollPending;
@@ -95,9 +115,9 @@ type PollReady<T> = { ready: true; value: T };
 type PollPending = { ready: false };
 
 export const usePoll = (ns: NS) =>
-<T, E>(
-    cb: () => T | undefined,
-    dependencies: string[],
+<T>(
+    cb: (resolve: (...[value]: T extends undefined ? [] : [T]) => void) => void,
+    dependencies: State[],
     interval = 100,
     attempts?: number,
 ) => {
@@ -106,18 +126,14 @@ export const usePoll = (ns: NS) =>
         () => ({ attempts: 0, poll: { ready: false }, dependencies: undefined }),
     );
 
-    if (
-        hookState.state.poll.ready &&
-        hookState.state.dependencies &&
-        hookState.state.dependencies.length == dependencies?.length &&
-        dependencies.every((id, i) => hookState.state.dependencies![i] == id)
-    ) {
+    if (dependencyCheck(hookState, dependencies) && hookState.state.poll.ready) {
         return hookState.state.poll.value;
     }
-    hookState.state.dependencies = dependencies;
-    hookState.patch();
 
-    let result = cb();
+    let result: { value: T } | undefined;
+    cb((...args) => {
+        result = { value: args[0] as T };
+    });
     hookState.state.attempts++;
 
     if (attempts && attempts < hookState.state.attempts) {
@@ -125,7 +141,7 @@ export const usePoll = (ns: NS) =>
     }
 
     if (result) {
-        hookState.state.poll = { ready: true, value: result };
+        hookState.state.poll = { ready: true, value: result.value };
         hookState.state.attempts = 0;
         hookState.patch();
         return result;
@@ -134,10 +150,26 @@ export const usePoll = (ns: NS) =>
     hookState.commit(interval);
 };
 
-export const useSignal = (ns: NS) => () => {
-    const [flag, setFlag, signal] = useState(ns)(false);
+// export const useSignal = (ns: NS) => () => {
+//     const [, setFlag] = useState(ns)(false);
 
-    return [signal, () => setFlag(!flag)] as const;
+//     return [signal, () => setFlag(!flag)] as const;
+// };
+
+export const dynamic: (ns: NS) => ReturnType<typeof createDynamicContext> = (ns: NS) =>
+    createDynamicContext(ns);
+
+export const spawnSleep = (ns: NS) => (delay = 0, reset = false) => {
+    useGlobalState(
+        ns,
+        (state) => {
+            if (reset) {
+                state.states.length = 0;
+            }
+        },
+        true,
+        delay,
+    );
 };
 
 type HookState<T> = {
@@ -202,4 +234,26 @@ function useHookState<T>(ns: NS, init: () => T): HookState<T> {
     };
 
     return hookState;
+}
+
+function dependencyCheck(
+    hookState: HookState<{ dependencies?: string[] }>,
+    dependencies?: State[],
+) {
+    if (
+        dependencies &&
+        hookState.state &&
+        hookState.state.dependencies?.length == dependencies?.length &&
+        dependencies.every(({ [ID_SYMBOL]: id }, i) =>
+            hookState.state.dependencies![i] == id()
+        )
+    ) {
+        return true;
+    }
+    hookState.state.dependencies = (dependencies ?? []).map(({ [ID_SYMBOL]: id }) =>
+        id()
+    );
+    hookState.patch();
+
+    return false;
 }

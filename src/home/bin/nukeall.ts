@@ -21,7 +21,7 @@ const [
 export { connect_to_nukeall };
 export function main(ns: NS) {
     const hooks = useReactBurner(ns);
-    const { useState, useEffect, useDynamic, useComputed, useLoop, useRootPid } = hooks;
+    const { useState, useEffect, dynamic, useComputed, spawnSleep, useRootPid } = hooks;
 
     useRootPid((port) => register_service(ns, port));
     const requestQueue = useRootPid((port: number) => () =>
@@ -29,7 +29,7 @@ export function main(ns: NS) {
     );
 
     const [servers, setServers, serversId] = useState(() =>
-        getAllServers(useDynamic).filter((s) => s != 'home')
+        getAllServers(dynamic).filter((s) => s != 'home')
     );
     const allServers = useComputed(() => servers, []);
     const nukedServers = useComputed(
@@ -38,7 +38,7 @@ export function main(ns: NS) {
     );
 
     const fullServers = useComputed(
-        () => servers.map((s) => useDynamic('getServer', [s])),
+        () => servers.map((s) => dynamic('getServer', [s])),
         [serversId],
     );
     const notYetRooted = fullServers.filter((s) => !s.hasAdminRights).map((s) =>
@@ -68,7 +68,7 @@ export function main(ns: NS) {
 
     console.log('NUKE TICK');
 
-    useLoop(1000);
+    spawnSleep(1000);
 }
 
 function nukeServer(server: Server, hooks: Hooks): boolean {
@@ -81,13 +81,13 @@ function nukeServer(server: Server, hooks: Hooks): boolean {
     ] as const satisfies (keyof NS)[];
 
     for (let i = 0; i < (server.numOpenPortsRequired ?? 5); i++) {
-        hooks.useDynamic(portOpeners[i], [server.hostname]);
+        hooks.dynamic(portOpeners[i], [server.hostname]);
     }
 
-    const rooted = hooks.useDynamic('nuke', [server.hostname]);
+    const rooted = hooks.dynamic('nuke', [server.hostname]);
 
     if (rooted) {
-        hooks.useDynamic('tprint', ['Rooted: ', server.hostname]);
+        hooks.dynamic('tprint', ['Rooted: ', server.hostname]);
     }
 
     return rooted;

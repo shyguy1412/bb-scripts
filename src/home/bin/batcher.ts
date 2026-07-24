@@ -1,51 +1,51 @@
 import { Hooks, useReactBurner } from '@/lib/stage';
 
-import { connect_to_nukeall } from '@/home/bin/nukeall';
 import { worker } from '@/home/bin/run';
 import { Server } from 'NetscriptDefinitions';
+import { getAllServers } from '@/lib/std/net';
+import { State } from '@/lib/stage/hooks';
 
 export async function main(ns: NS) {
     const hooks = useReactBurner(ns);
     const {
-        useDynamic,
+        dynamic,
+        useState,
         useComputed,
-        useRootPid,
-        usePoll,
-        useSignal,
+        useEffect,
+        spawnSleep,
     } = hooks;
 
-    const [refreshTargetSignal, sendRefreshTargetSignal] = useSignal();
-    const [write, , read] = useRootPid((port) => connect_to_nukeall(ns, port));
+    useEffect(() => {
+        console.clear();
+        console.log('Init');
+    }, []);
 
-    useComputed(() => write('nuked'), [refreshTargetSignal]);
-
-    const [hosts, hostsId] = usePoll(
-        () => read().map((r) => r.data).unwrapOr(undefined),
-        [refreshTargetSignal],
-        100,
-        15,
-    );
+    const hosts = useState(() => getAllServers(dynamic));
 
     const nukedServers = useComputed(
-        () => hosts.map((s) => useDynamic('getServer', [s])),
-        [hostsId],
-    );
-
-    const hostServers = useComputed(
-        () => hosts.map((s) => useDynamic('getServer', [s])).filter((s) => s.maxRam),
-        [hostsId],
+        () =>
+            hosts.get().map((s) => dynamic('getServer', [s])).filter((s) =>
+                s.hasAdminRights
+            ),
+        [hosts],
     );
 
     const target = useComputed(
         () =>
-            nukedServers.sort((a, b) =>
+            nukedServers.get().sort((a, b) =>
                 (b.moneyMax! / b.minDifficulty!) -
                 (a.moneyMax! / a.minDifficulty!)
-            ).find((s) => s.requiredHackingSkill! < useDynamic('getHackingLevel') / 2),
-        [refreshTargetSignal],
+            ).find((s) => s.requiredHackingSkill! < dynamic('getHackingLevel') * 0.25)!,
+        [nukedServers],
     );
 
-    if (!target) {
+    // const target = useComputed(
+    //     () => nukedServers.get().find((s) => s.hostname == 'n00dles')!,
+    //     [nukedServers],
+    //     true,
+    // );
+
+    if (!target.get()) {
         throw Error('no suitable target');
     }
 
@@ -54,87 +54,81 @@ export async function main(ns: NS) {
             hooks,
             hgw,
             target,
-            hostServers,
-            [hostsId, refreshTargetSignal],
-            sendRefreshTargetSignal,
+            nukedServers,
         )
-    ).map((s) => s());
+    );
 }
 
 function useHgw(
     hooks: Hooks,
     hgw: 'hack' | 'weaken' | 'grow',
-    target: Server,
-    hosts: Server[],
-    externalDependencies: string[],
-    cb?: () => void,
+    target: State<Server>,
+    servers: State<Server[]>,
 ) {
     const {
-        useSignal,
-        useDynamic,
+        dynamic,
         useComputed,
-        usePoll,
-        useLoop,
+        spawnSleep,
         useEffect,
     } = hooks;
 
-    const [signal, sendSignal] = useSignal();
-    const deps = [
-        signal,
-        ...externalDependencies,
-    ];
+    const hosts = servers.get().filter((s) => s.maxRam);
 
-    const getTime = ({
-        hack: 'getHackTime',
-        weaken: 'getWeakenTime',
-        grow: 'getGrowTime',
-    } as const)[hgw];
-
-    const time = useComputed(() => useDynamic(getTime, [target.hostname]), deps);
-
-    const shouldDo = ({
-        hack: target.moneyMax == target.moneyAvailable,
-        weaken: target.minDifficulty != target.hackDifficulty,
-        grow: target.moneyMax != target.moneyAvailable,
-    })[hgw];
-
-    const launchWorker = (s: Server) =>
-        worker(
-            useDynamic,
-            s.hostname,
-            { threads: Math.floor(s.maxRam / 1.75), temporary: true },
-            hgw,
-            [target.hostname],
-        );
-
-    const [port] = useComputed(
-        () => shouldDo ? hosts.map(launchWorker) : [],
-        deps,
-    );
-
-    useEffect(() => useLoop(1), deps);
-
-    usePoll(
+    const time = useComputed(
         () => {
-            if (!shouldDo) {
-                return true;
-            }
-
-            const portHandle = useDynamic('getPortHandle', [port]);
-            if (portHandle.empty()) {
-                console.log('MISSED RESPAWN WINDOW');
-                return;
-            }
-
-            return portHandle.read();
+            const getTime = ({
+                hack: 'getHackTime',
+                weaken: 'getWeakenTime',
+                grow: 'getGrowTime',
+            } as const)[hgw];
+            return dynamic(getTime, [target.get().hostname]);
         },
-        deps,
-        Math.ceil(time),
+        [target],
     );
 
-    if (shouldDo) {
-        cb?.();
-    }
+    const shouldDo = useComputed(
+        () =>
+            ({
+                hack: target.get().moneyMax == target.get().moneyAvailable,
+                weaken: target.get().minDifficulty != target.get().hackDifficulty,
+                grow: target.get().moneyMax != target.get().moneyAvailable,
+            })[hgw],
+        [target],
+    );
 
-    return () => void (shouldDo && sendSignal());
+    const launchWorker = (s: Server) => {
+        const threads = Math.floor(s.maxRam / 1.75);
+
+        const port = worker(
+            dynamic,
+            s.hostname,
+            { threads, temporary: true },
+            hgw,
+            [target.get().hostname],
+        );
+        return port;
+    };
+
+    useEffect(() => {
+        if (!shouldDo.get()) {
+            return;
+        }
+        console.log('launching ' + hgw);
+
+        hosts.map(launchWorker);
+        spawnSleep(1);
+    }, [shouldDo]);
+
+    useEffect(() => {
+        if (!shouldDo.get()) {
+            return;
+        }
+        spawnSleep(time.get());
+    }, [shouldDo]);
+
+    useEffect(() => {
+        if (shouldDo.get()) {
+            servers.refresh();
+        }
+    }, [shouldDo]);
 }

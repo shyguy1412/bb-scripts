@@ -1,5 +1,17 @@
 import { useReactBurner } from '@/lib/stage';
 
 export async function main(ns: NS) {
-    const hooks = useReactBurner(ns);
+    for (let i = ns.cloud.getServerNames().length; i < ns.cloud.getServerLimit(); i++) {
+        ns.cloud.purchaseServer('pserv', 2);
+    }
+
+    while (true) {
+        const upgrade = ns.cloud.getServerNames().map(ns.getServer).sort((a, b) =>
+            a.maxRam - b.maxRam
+        )[0];
+
+        if (!ns.cloud.upgradeServer(upgrade.hostname, upgrade.maxRam * 2)) {
+            return;
+        }
+    }
 }
