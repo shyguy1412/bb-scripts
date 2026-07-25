@@ -1,4 +1,9 @@
-import { createDynamicContext, DynamicNS } from '@/lib/dynamic';
+import { createDynamicContext, DynamicNS } from '@/std/os/dynamic';
+import { AutocompleteData } from 'NetscriptDefinitions';
+
+export function autocomplete(data: AutocompleteData) {
+    return data.servers;
+}
 
 export async function main(ns: NS) {
     const dynamic = createDynamicContext(ns);

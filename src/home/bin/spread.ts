@@ -1,6 +1,6 @@
-import { connect_to_nukeall } from '@/home/bin/nukeall';
-import { createDynamicContext } from '@/lib/dynamic';
-import { getAllServers } from '@/lib/std/net';
+import { connect_to_nukeall } from '@/lib/services/nukeall';
+import { createDynamicContext } from '@/std/os/dynamic';
+import { getAllServers } from '@/std/net';
 
 export async function main(ns: NS) {
     const dynamic = createDynamicContext(ns);

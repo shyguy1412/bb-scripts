@@ -1,10 +1,9 @@
-import { Hooks, respawn, useReactBurner } from '@/lib/stage';
+import { Hooks, Memo, respawn, useReactBurner } from '@/std/react-burner';
 
 import { Server } from 'NetscriptDefinitions';
-import { createDynamicContext, DynamicNS } from '@/lib/dynamic';
-import { getAllServers } from '@/lib/std/net';
+import { createDynamicContext, DynamicNS } from '@/std/os/dynamic';
+import { getAllServers } from '@/std/net';
 import { worker } from '@/home/bin/run';
-import { Memo } from '@/lib/stage/hooksv2';
 
 export async function main(_ns: NS) {
     // if (_ns.pid > 10000) {
@@ -23,11 +22,12 @@ export async function main(_ns: NS) {
 
     const allServers = useMemo(() => getAllServers(ns), {});
 
-    const nukedServers = useMemo(
-        ({ servers }) =>
-            servers.map((s) => ns('getServer', [s])).sort((a, b) => b.maxRam - a.maxRam),
-        { servers: allServers },
-    );
+    const nukedServers = useMemo(({ servers }) =>
+        servers
+            .map((s) => ns('getServer', [s]))
+            .filter((s) => s.hasAdminRights)
+            .filter((s) => s.hostname != 'home')
+            .sort((a, b) => b.maxRam - a.maxRam), { servers: allServers });
 
     const target = useMemo(
         ({ nukedServers }) =>
@@ -35,12 +35,13 @@ export async function main(_ns: NS) {
                 ((b.moneyMax! / b.minDifficulty!) *
                     ns('hackAnalyzeChance', [b.hostname])) -
                 ((a.moneyMax! / a.minDifficulty!) * ns('hackAnalyzeChance', [a.hostname]))
-            ).find((s) => s.requiredHackingSkill! < ns('getHackingLevel') * 0.25)!
-                .hostname,
+            ).find(
+                (s) => s.requiredHackingSkill! <= Math.ceil(ns('getHackingLevel') * 0.5),
+            )!.hostname,
         { nukedServers },
     );
     // const target = useMemo(
-    //     ({ servers }) => servers.find((s) => s.hostname == 'zer0')!.hostname,
+    //     ({ servers }) => servers.find((s) => s.hostname == 'phantasy')!.hostname,
     //     { servers: nukedServers },
     // );
 
@@ -54,9 +55,13 @@ export async function main(_ns: NS) {
         { prepData },
     );
 
+    const dispatch = useMemo(() => ({ isDispatched: false }), {});
+
     const launchBatch = useBatch(ns, hooks, target, nukedServers);
 
-    useMemo(({ prep, remainder }) => {
+    useMemo(({ prep, remainder, dispatch }) => {
+        console.log(remainder, prep);
+
         if (remainder.count == 0) {
             return;
         }
@@ -64,13 +69,20 @@ export async function main(_ns: NS) {
         const iter = launchBatch(prep);
         let i: IteratorResult<number, number>;
         while (remainder.count > 0 && (i = iter.next(), !i.done)) {
+            console.log('dispatch batch');
+
             remainder.count--;
+            dispatch.isDispatched = false;
+        }
+        if (!dispatch.isDispatched) {
+            dispatch.isDispatched = true;
+            console.log('dispatching batches');
+            respawn(ns, 1);
         }
         console.log('prep batches dispatched, awaiting finish');
-
         nukedServers.invalidate();
         respawn(ns, i!.value);
-    }, { prep, remainder });
+    }, { prep, remainder, dispatch });
 
     useMemo(() => console.log('should be prepped'), { prep });
 
@@ -79,15 +91,25 @@ export async function main(_ns: NS) {
     // console.log('should be prepped', batch.useMutably((_) => _));
 
     useMemo(({ batch }) => console.log('batching with ', { batch }), { batch });
+    const queue = useMemo(() => [] as number[], {});
 
-    useMemo(({ batch }) => {
+    useMemo(({ batch, dispatch, queue }) => {
         const iter = launchBatch(batch);
         let i: IteratorResult<number, number>;
-        while ((i = iter.next(), !i.done));
+        while ((i = iter.next(), !i.done)) {
+            dispatch.isDispatched = false;
+        }
+        if (!dispatch.isDispatched) {
+            dispatch.isDispatched = true;
+            console.log('dispatching batches');
+            queue.push(performance.now());
+            respawn(ns, 1);
+        }
+        console.log('awaiting batches');
         nukedServers.invalidate();
-        console.log('sleep for', i.value);
-        respawn(ns, i.value);
-    }, { batch });
+        const dif = performance.now() - queue.shift()!;
+        respawn(ns, Math.max(0, i.value - dif));
+    }, { batch, dispatch, queue });
 }
 
 function calculateBatch(ns: DynamicNS, target: string): Batch {
@@ -97,19 +119,19 @@ function calculateBatch(ns: DynamicNS, target: string): Batch {
         growThreads: 0,
         hackThreads: 0,
     };
-    let currentThreads = 1;
+    let currentThreads = 20;
     let lastThreads = 0;
 
     while (lastThreads != currentThreads) {
         const hackThreads = currentThreads;
         const steal = ns('hackAnalyze', [target]) * hackThreads;
         const regrow = 1 / (1 - steal);
-        const growThreads = Math.ceil(ns('growthAnalyze', [target, regrow]));
+        const growThreads = Math.ceil(ns('growthAnalyze', [target, regrow])) + 1;
         const weakenThreads = Math.ceil(
             (hackThreads * ns('hackAnalyzeSecurity', [1]) +
                 growThreads * ns('growthAnalyzeSecurity', [1])) /
                 ns('weakenAnalyze', [1]),
-        );
+        ) + 1;
 
         const ram = (hackThreads * 1.7) + (growThreads + weakenThreads * 1.75);
         const score = steal / ram;
@@ -191,11 +213,19 @@ function useWeaken(
             remainder.threads -= threads;
             s.ramUsed += threads * 1.75;
         }
+
+        if (remainder.threads) {
+            respawn(ns);
+        }
     }, { remainder, target, hosts, time });
 
-    useMemo(({ threads: { weakenThreads } }) => {
-        console.log(weakenThreads, ' weaken threads dispatched');
-    }, { threads });
+    useMemo(({ threads: { weakenThreads }, time }) => {
+        if (!weakenThreads) {
+            return;
+        }
+        hosts.invalidate();
+        respawn(ns, time);
+    }, { threads, time });
 }
 
 type Batch = {
@@ -223,16 +253,18 @@ function prepWorkers(ns: DynamicNS, targetHost: string): PrepData {
     const toGrow = target.moneyMax! / target.moneyAvailable!;
     const growThreads = ns('growthAnalyze', [target.hostname, toGrow]);
     //one weaken offsets 12.5 grow so its more efficient to run 2 weakens per batch
-    const weakenBatchThreads = 2;
-    const growThreadsPerBatch = (weakenBatchThreads * weakenAmount) / growFortify;
+    const weakenBatchThreads = 1;
+    const growThreadsPerBatch = Math.floor(
+        (weakenBatchThreads * weakenAmount) / growFortify,
+    );
 
     const batches = Math.ceil(growThreads / growThreadsPerBatch);
 
     return {
         weakenThreads: weakenThreads,
         batch: {
-            weakenThreads: 1,
-            growThreads: growThreadsPerBatch,
+            weakenThreads: weakenBatchThreads,
+            growThreads: 2,
             hackThreads: 0,
         },
         count: batches,
@@ -271,12 +303,18 @@ function useBatch(
     const targetUnwrapped = target.useMutably((_) => _);
 
     return function* (batch: Batch) {
+        const start = performance.now();
         while (true) {
+            if (performance.now() - start > 1000) {
+                return weakenTime;
+            }
             const h = getHost(batch.hackThreads * 1.7, hosts);
             const g = getHost(batch.growThreads * 1.75, hosts);
             const w = getHost(batch.weakenThreads * 1.75, hosts);
 
             if (!h || !g || !w) {
+                console.log({ h, g, w });
+
                 return weakenTime;
             }
 

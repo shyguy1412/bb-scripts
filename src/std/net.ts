@@ -1,4 +1,4 @@
-import { DynamicNS } from '@/lib/dynamic';
+import { DynamicNS } from '@/lib/std/os/dynamic';
 
 export function getAllServers(dynamic: DynamicNS): string[] {
     const servers = dynamic('scan', ['home']);
@@ -8,5 +8,6 @@ export function getAllServers(dynamic: DynamicNS): string[] {
 
         servers.push(...newServers.filter((s) => !servers.includes(s)));
     }
+    servers.push('home');
     return servers;
 }

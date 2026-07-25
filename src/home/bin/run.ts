@@ -1,17 +1,18 @@
-import { connect_to_nukeall } from '@/home/bin/nukeall';
-import { createDynamicContext, DynamicArguments, DynamicNS, Path } from '@/lib/dynamic';
+import {
+    createDynamicContext,
+    DynamicArguments,
+    DynamicNS,
+    Path,
+} from '@/std/os/dynamic';
 import { RunOptions } from 'NetscriptDefinitions';
 
 export async function main(ns: NS) {
-    // console.log('worker launched at ' + performance.now());
     const result = await createDynamicContext(ns)(
         ns.args[0] as any,
         ns.args.slice(1).map((v) => JSON.parse(v as string)),
     );
 
-    //TODO: mem leak
     ns.atExit(() => {
-        // console.log('worker ' + ns.pid + ' exit at ' + performance.now());
         ns.writePort(ns.pid, result);
     });
 }

@@ -1,27 +1,8 @@
-import { createDynamicContext, DynamicNS } from '@/lib/dynamic';
-import { Result } from '@/lib/result';
-import { create_service_interface, register_as_service, Request } from '@/lib/service';
-import { respawn } from '@/lib/stage';
-import { Dispatch } from 'react';
-
-type UseStateState<T> = {
-    value: T;
-    dependencies?: string[];
-    id: string;
-};
-
-export type State<T = any> = {
-    get(): T;
-    set(v: T): void;
-    refresh: () => void;
-    [ID_SYMBOL]: () => string;
-};
+import { DynamicNS } from '@/std/os/dynamic';
+import { respawn } from '@/std/react-burner';
 
 const ID_SYMBOL = Symbol();
 const VALUE_SYMBOL = Symbol();
-//only take functions
-//inject deps into function
-//make value hidden my symbol so no outside access possible
 
 export type Memo<T> = {
     [ID_SYMBOL]: string;
@@ -40,13 +21,14 @@ type MemoState = {
     m?: string;
 };
 
-export const useMemo = (ns: DynamicNS, getState: () => MemoState) =>
-    function <T, D extends (Record<string, Memo<any>> | undefined)>(
-        init: (v: D extends Record<string, Memo<any>> ? MemoArgs<D> : undefined) => T,
-        dependencies?: D,
-    ): Memo<T> {
-        const state = getState();
-
+export const useMemo = (
+    ns: DynamicNS,
+    useState: <R>(cb: (state: MemoState) => R) => R,
+) => function <T, D extends (Record<string, Memo<any>> | undefined)>(
+    init: (v: D extends Record<string, Memo<any>> ? MemoArgs<D> : undefined) => T,
+    dependencies?: D,
+): Memo<T> {
+    return useState((state) => {
         const deps = Object.values(dependencies ?? { _: crypto.randomUUID() }).map((
             dep,
         ) => dep[ID_SYMBOL]);
@@ -72,4 +54,5 @@ export const useMemo = (ns: DynamicNS, getState: () => MemoState) =>
                 state.d = undefined;
             },
         };
-    };
+    });
+};

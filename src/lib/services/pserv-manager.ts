@@ -1,4 +1,4 @@
-import { useReactBurner } from '@/lib/stage';
+import { useReactBurner } from '@/lib/react-burner';
 
 export async function main(ns: NS) {
     for (let i = ns.cloud.getServerNames().length; i < ns.cloud.getServerLimit(); i++) {

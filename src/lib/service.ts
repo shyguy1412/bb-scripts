@@ -1,6 +1,4 @@
-// import { system_cycle } from '@/home/bin/kernel';
-
-import { Result } from '@/lib/result';
+import { Result } from '@/std/result';
 
 function alive(ns: NS): boolean {
     try {
