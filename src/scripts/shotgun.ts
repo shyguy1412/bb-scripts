@@ -1,9 +1,9 @@
 import { Hooks, Memo, respawn, useReactBurner } from '@/std/react-burner';
 
 import { Server } from 'NetscriptDefinitions';
-import { createDynamicContext, DynamicNS } from '@/std/os/dynamic';
+import { createDynamicContext, DynamicNS } from '@/std/core/dynamic';
 import { getAllServers } from '@/std/net';
-import { worker } from '@/home/bin/run';
+import { worker } from '@/scripts/run';
 
 export async function main(_ns: NS) {
     // if (_ns.pid > 10000) {

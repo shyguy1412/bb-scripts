@@ -1,4 +1,4 @@
-import { DynamicNS } from '@/std/os/dynamic';
+import { DynamicNS } from '@/std/core/dynamic';
 import { respawn } from '@/std/react-burner';
 
 const ID_SYMBOL = Symbol();
@@ -9,6 +9,7 @@ export type Memo<T> = {
     [VALUE_SYMBOL]: () => T;
     invalidate: () => void;
     useMutably: <R>(cb: (value: T) => R) => R;
+    set: (v: T) => void;
 };
 
 type MemoArgs<T extends Record<string, Memo<any>>> = {
@@ -25,7 +26,10 @@ export const useMemo = (
     ns: DynamicNS,
     useState: <R>(cb: (state: MemoState) => R) => R,
 ) => function <T, D extends (Record<string, Memo<any>> | undefined)>(
-    init: (v: D extends Record<string, Memo<any>> ? MemoArgs<D> : undefined) => T,
+    init: (
+        v: D extends Record<string, Memo<any>> ? MemoArgs<D> : undefined,
+        memos: D extends Record<string, Memo<any>> ? D : undefined,
+    ) => T,
     dependencies?: D,
 ): Memo<T> {
     return useState((state) => {
@@ -40,7 +44,7 @@ export const useMemo = (
             const args = Object.entries(dependencies ?? {}).map((
                 [k, v],
             ) => [k, (v as Memo<any>)[VALUE_SYMBOL]()]);
-            state.v = init(Object.fromEntries(args));
+            state.v = init(Object.fromEntries(args), dependencies as any);
             state.m = crypto.randomUUID();
             state.d = deps;
             respawn(ns);
@@ -52,6 +56,10 @@ export const useMemo = (
             useMutably: (cb) => cb(state.v),
             invalidate: () => {
                 state.d = undefined;
+            },
+            set: (v) => {
+                state.v = v;
+                state.m = crypto.randomUUID();
             },
         };
     });

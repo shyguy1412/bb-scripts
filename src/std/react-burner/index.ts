@@ -1,4 +1,4 @@
-import { DynamicNS } from '@/lib/std/os/dynamic';
+import { DynamicNS } from '@/std/core/dynamic';
 import * as hooks from './hooks';
 export type { Memo } from './hooks';
 
@@ -11,56 +11,21 @@ type GlobalState = {
     states: any[];
 };
 
-type MultiplexerState = {
-    cur: number;
-    states: GlobalState[];
-};
-
-export function useMultiplexer(ns: DynamicNS, f: ((ns: DynamicNS) => any)[]) {
-    const self = ns('self');
-
-    const state: MultiplexerState = self.parent ? ns('readPort', [self.parent]) : {
-        cur: 0,
-        states: f.map(() => ({
-            rootPid: self.pid,
-            states: [],
-        })),
-    };
-
-    //reserve the parent pid for services
-    if (!self.parent) {
-        // console.clear();
-
-        ns('writePort', [self.pid, state]);
-        respawn(ns);
-    }
-
-    const cur = state.cur++;
-    state.cur %= state.states.length;
-
-    const handle = ns('getPortHandle', [self.pid]);
-    ns('nextPortWrite', [self.pid]).then(() => {
-        state.states[cur] = handle.read();
-
-        handle.write(state);
-    });
-
-    ns('writePort', [self.parent, state.states[cur]]);
-    return { rootPid: state.states[cur].rootPid, tick: () => f[cur](ns) };
-}
-
 export function useReactBurner(ns: DynamicNS): Hooks & { rootPid: number } {
     const self = ns('self');
 
     let cur = 0;
-    const global: GlobalState = self.parent ? ns('readPort', [self.parent]) : {
+
+    const portData = self.parent ? ns('readPort', [self.parent]) : 'NULL PORT DATA';
+
+    const global: GlobalState = portData != 'NULL PORT DATA' ? portData : {
         rootPid: self.pid,
         states: [],
     };
 
     ns('atExit', [
-        () => (ns('writePort', [self.pid, global])),
-        '__reactburner_global',
+        () => ns('writePort', [self.pid, global]),
+        crypto.randomUUID(),
     ]);
 
     //reserve the parent pid for services

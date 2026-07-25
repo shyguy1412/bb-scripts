@@ -3,7 +3,7 @@ import {
     DynamicArguments,
     DynamicNS,
     Path,
-} from '@/std/os/dynamic';
+} from '@/std/core/dynamic';
 import { RunOptions } from 'NetscriptDefinitions';
 
 export async function main(ns: NS) {

@@ -1,5 +1,5 @@
 import { connect_to_kernel } from '@/home/bin/kernel';
-import { createDynamicContext, DynamicNS } from '@/std/os/dynamic';
+import { createDynamicContext, DynamicNS } from '@/std/core/dynamic';
 import { create_service_interface, Request } from '@/lib/service';
 import { useReactBurner } from '@/std/react-burner';
 import { getAllServers } from '@/std/net';

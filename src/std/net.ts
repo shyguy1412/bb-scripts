@@ -1,4 +1,4 @@
-import { DynamicNS } from '@/lib/std/os/dynamic';
+import { DynamicNS } from '@/std/core/dynamic';
 
 export function getAllServers(dynamic: DynamicNS): string[] {
     const servers = dynamic('scan', ['home']);
@@ -10,4 +10,11 @@ export function getAllServers(dynamic: DynamicNS): string[] {
     }
     servers.push('home');
     return servers;
+}
+
+export function* consumePort(ns: DynamicNS, port: number) {
+    const handle = ns('getPortHandle', [port]);
+    while (!handle.empty()) {
+        yield handle.read();
+    }
 }

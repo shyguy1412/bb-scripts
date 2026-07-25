@@ -1,5 +1,5 @@
 import { connect_to_nukeall } from '@/lib/services/nukeall';
-import { createDynamicContext } from '@/std/os/dynamic';
+import { createDynamicContext } from '@/std/core/dynamic';
 import { getAllServers } from '@/std/net';
 
 export async function main(ns: NS) {

@@ -104,6 +104,7 @@ export const config: BuildOptions = {
     keepNames: true,
     logLevel: 'info',
     // splitting: true,
+    sourcemap: 'inline',
     chunkNames: 'home/usr/lib/chunks/[name]-[hash]',
 };
 

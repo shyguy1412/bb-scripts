@@ -1,4 +1,4 @@
-import { createDynamicContext, DynamicNS } from '@/std/os/dynamic';
+import { createDynamicContext, DynamicNS } from '@/std/core/dynamic';
 import { AutocompleteData } from 'NetscriptDefinitions';
 
 export function autocomplete(data: AutocompleteData) {
