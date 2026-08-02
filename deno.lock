@@ -1203,6 +1203,7 @@
         "npm:@types/node@^24.10.1",
         "npm:@types/react-dom@^17.0.26",
         "npm:@types/react@^19.2.6",
+        "npm:@xstate/store@^4.2.2",
         "npm:acorn-walk@^8.3.4",
         "npm:acorn@^8.15.0",
         "npm:astring@^1.9.0",
