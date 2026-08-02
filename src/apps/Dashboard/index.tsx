@@ -1,6 +1,7 @@
 import { DynamicNS } from '@/std/core/dynamic';
 import style from './Dashboard.module.css';
 import React, { useEffect, useState } from 'react';
+import { createStore, useStore } from '@xstate/store-react';
 import { NetscriptPort } from 'NetscriptDefinitions';
 
 type CountData = {
@@ -9,65 +10,62 @@ type CountData = {
 };
 
 type ServiceData = {
-    type: 'service';
+    type: 'services';
     data: string[];
 };
 export type DashboardData = ServiceData | CountData;
 
-export function loadDashboard(ns: DynamicNS, kernelPid: number): number {
-    console.log({ kernelPid });
-
-    ns('disableLog', ['ALL']);
-    ns('clearLog');
-    ns('ui.openTail', []);
-
-    ns('printRaw', [
-        <Dashboard
-            kernel={ns('getPortHandle', [kernelPid])}
-            handle={ns('getPortHandle', [ns('self').pid])}
-        />,
-    ]);
-
-    console.log('opening tail ', ns('self').pid);
-
-    return ns('self').pid;
-}
-namespace Dashboard {
-    export type Props = { handle: NetscriptPort; kernel: NetscriptPort };
-}
-function Dashboard({ handle, kernel }: Dashboard.Props) {
-    const [services, setServices] = useState([] as string[]);
-
-    const consumePort = function* () {
-        while (!handle.empty()) {
-            yield handle.read() as DashboardData;
-        }
+export namespace Dashboard {
+    export type Props = {
+        handle: NetscriptPort;
     };
+}
+
+const receive = async (
+    handle: NetscriptPort,
+    controller: AbortController,
+    cb: (d: DashboardData) => void,
+) => {
+    while (!controller.signal.aborted) {
+        console.log('RECEIVE');
+
+        while (!handle.empty()) {
+            cb(handle.read());
+        }
+        await Promise.race([
+            handle.nextWrite(),
+            new Promise((_, r) => controller.signal.addEventListener('abort', r)),
+        ]).catch((_) => {
+            console.log('DASHBOARD ABORTED');
+        });
+    }
+};
+
+export function Dashboard({ handle }: Dashboard.Props) {
+    const store = useStore({
+        context: {},
+        on: {
+            services: (snapshot, event: ServiceData) => {
+                console.log({ snapshot, event });
+            },
+            count: (snapshot, event) => {
+                console.log({ snapshot, event });
+            },
+        },
+    });
 
     useEffect(() => {
-        for (const msg of consumePort()) {
-            if (msg.type == 'count') {
-                continue;
-            }
-            console.log({ msg });
+        const controller = new AbortController();
 
-            setServices(msg.data);
-        }
-        handle.nextWrite().then(() => {
-            for (const msg of consumePort()) {
-                if (msg.type == 'count') {
-                    continue;
-                }
-                console.log({ msg });
+        receive(handle, controller, (data) => store.send(data));
 
-                setServices(msg.data);
-            }
-        });
-    }, [services]);
+        return () => controller.abort();
+    }, []);
 
     return <div className={style.dashboard}>
         Hi :)
-        <button
+        {
+            /* <button
             onClick={() => handle.write('reboot')}
         >
             reboot
@@ -88,5 +86,33 @@ function Dashboard({ handle, kernel }: Dashboard.Props) {
                 </li>
             )}
         </ul>
+        <div
+            style={{
+                display: 'flex',
+                flexDirection: 'row',
+            }}
+        >
+            {Object.values(otherData).map((d) =>
+                <pre
+                    style={{
+                        border: '1px solid var(--bb-theme-primary)',
+                    }}
+                >{JSON.stringify(d, null, 2)}</pre>
+            )}
+        </div> */
+        }
+
+        <div className='interest-grid'>
+            <span>Batman</span>
+            <span>Teen Titans</span>
+            <span>John Constantine</span>
+            <span>Spiderman</span>
+            <span data-linebreak></span>
+            <span>Furry Fandom</span>
+            <span data-linebreak></span>
+            <span>M*A*S*H</span>
+            <span>Warehouse 13</span>
+            <span>The amazing digital circus</span>
+        </div>
     </div>;
 }

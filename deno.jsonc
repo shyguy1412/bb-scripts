@@ -24,7 +24,7 @@
         "useBraces": "always",
         "bracePosition": "sameLine",
         "operatorPosition": "sameLine",
-        "singleBodyPosition": "nextLine",
+        "singleBodyPosition": "sameLine",
         "nextControlFlowPosition": "sameLine",
 
         "spaceAround": false,

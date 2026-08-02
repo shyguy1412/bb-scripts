@@ -23,15 +23,17 @@ export function useReactBurner(ns: DynamicNS): Hooks & { rootPid: number } {
         states: [],
     };
 
-    ns('atExit', [
-        () => ns('writePort', [self.pid, global]),
-        crypto.randomUUID(),
-    ]);
-
     //reserve the parent pid for services
     if (!self.parent) {
         respawn(ns);
     }
+
+    console.log({ global });
+
+    ns('atExit', [
+        () => ns('writePort', [self.pid, global]),
+        crypto.randomUUID(),
+    ]);
 
     const useState = (cb: (s: any) => any) => {
         if (cur == global.states.length) {

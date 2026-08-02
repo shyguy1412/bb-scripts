@@ -9,22 +9,22 @@ export type Memo<T> = {
     [VALUE_SYMBOL]: () => T;
     invalidate: () => void;
     useMutably: <R>(cb: (value: T) => R) => R;
-    set: (v: T) => void;
+    set: (v: T | ((p: T) => T)) => void;
 };
 
 type MemoArgs<T extends Record<string, Memo<any>>> = {
     [K in keyof T]: ReturnType<T[K][typeof VALUE_SYMBOL]>;
 };
 
-type MemoState = {
-    v?: any;
+type MemoState<T> = {
+    v?: T;
     d?: string[];
     m?: string;
 };
 
 export const useMemo = (
     ns: DynamicNS,
-    useState: <R>(cb: (state: MemoState) => R) => R,
+    useState: <T>(cb: (state: MemoState<T>) => Memo<T>) => Memo<T>,
 ) => function <T, D extends (Record<string, Memo<any>> | undefined)>(
     init: (
         v: D extends Record<string, Memo<any>> ? MemoArgs<D> : undefined,
@@ -32,7 +32,7 @@ export const useMemo = (
     ) => T,
     dependencies?: D,
 ): Memo<T> {
-    return useState((state) => {
+    return useState<T>((state) => {
         const deps = Object.values(dependencies ?? { _: crypto.randomUUID() }).map((
             dep,
         ) => dep[ID_SYMBOL]);
@@ -53,12 +53,13 @@ export const useMemo = (
         return {
             [ID_SYMBOL]: state.m!,
             [VALUE_SYMBOL]: () => state.v!,
-            useMutably: (cb) => cb(state.v),
+            useMutably: (cb) => cb(state.v!),
             invalidate: () => {
                 state.d = undefined;
             },
             set: (v) => {
-                state.v = v;
+                //@ts-ignore
+                state.v = typeof v == 'function' ? v(state.v!) : v;
                 state.m = crypto.randomUUID();
             },
         };
