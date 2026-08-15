@@ -33,24 +33,32 @@ export type DynamicArguments<F extends Path<NS>> =
             args: Parameters<AsFunction<GetByPath<NS, F>>>,
         ];
 
-export function createDynamicContext(ns: NS): DynamicNS {
+export type DynamicNS = <F extends Path<NS>>(
+    ...args: DynamicArguments<F>
+) => AsFunction<GetByPath<NS, F>> extends never ? //
+    GetByPath<NS, F> :
+    ReturnType<AsFunction<GetByPath<NS, F>>>;
+
+export function createDynamicContext(ns: NS, overflowHandler?: () => void): DynamicNS {
     const functionMap: Set<Path<NS>> = new Set();
 
     return (...[name, args]) => {
-        if (!functionMap.has(name)) {
-            ns.ramOverride(ns.ramOverride() + ns.getFunctionRamCost(name));
+        increaseDynamicRam: if (!functionMap.has(name)) {
             functionMap.add(name);
+
+            const cost = ns.getFunctionRamCost(name);
+            if (!cost) { break increaseDynamicRam; }
+
+            const initialRam = ns.ramOverride();
+            const newRam = ns.ramOverride(ns.ramOverride() + cost);
+            (initialRam == newRam) && overflowHandler?.();
         }
 
-        let func = ns as any;
+        let prop = ns as any;
         for (const segment of name.split('.')) {
-            func = func[segment];
+            prop = prop[segment];
         }
-
-        return func(...(args ?? []));
+        if (typeof prop != 'function') { return prop; }
+        return prop(...(args ?? []));
     };
 }
-
-export type DynamicNS = <F extends Path<NS>>(...args: DynamicArguments<F>) => ReturnType<
-    AsFunction<GetByPath<NS, F>>
->;
