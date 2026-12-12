@@ -37,7 +37,7 @@ export function worker<F extends Path<NS>>(
     }
 
     //prevent mem leak if reponse isnt used by caller
-    const portHandle = ns('getPortHandle', [port]);
+    const portHandle = ns('port.getHandle', [port]);
     portHandle.nextWrite().then(() => new Promise((r) => setTimeout(r))).then(() =>
         portHandle.read()
     );

@@ -2,16 +2,18 @@ import { DynamicNS } from '@/std/core/dynamic';
 import * as hooks from './hooks';
 export type { Memo } from './hooks';
 
-export type Hooks = {
-    [K in keyof typeof hooks]: ReturnType<typeof hooks[K]>;
+export type Hooks<T extends Record<string, (...args: any[]) => any>> = {
+    [K in keyof T]: ReturnType<T[K]>;
 };
+
+export type ReactBurnerHooks = Hooks<typeof hooks>;
 
 type GlobalState = {
     rootPid: number;
     states: any[];
 };
 
-export function useReactBurner(ns: DynamicNS): Hooks & { rootPid: number } {
+export function useReactBurner(ns: DynamicNS): ReactBurnerHooks & { rootPid: number; } {
     const self = ns('self');
 
     let cur = 0;
@@ -28,28 +30,31 @@ export function useReactBurner(ns: DynamicNS): Hooks & { rootPid: number } {
         respawn(ns);
     }
 
-    console.log({ global });
-
     ns('atExit', [
         () => ns('writePort', [self.pid, global]),
         crypto.randomUUID(),
     ]);
 
-    const useState = (cb: (s: any) => any) => {
+    const getState = <T>() => {
         if (cur == global.states.length) {
-            global.states.push([]);
+            global.states.push({});
         }
-
         const state = global.states[cur];
-        const v = cb(state);
         cur++;
-        return v;
+        return state as T;
     };
 
     const boundHooks = Object.entries(hooks).map(([k, v]) =>
-        [k, v(ns, useState)] as const
+        [k, v(ns, getState)] as const
     );
-    return { ...Object.fromEntries(boundHooks) as Hooks, rootPid: global.rootPid };
+
+    // console.log({ global });
+
+    return {
+        ...Object.fromEntries(boundHooks) as ReactBurnerHooks,
+        rootPid: global.rootPid,
+        ...global.extra
+    };
 }
 
 export function respawn(ns: DynamicNS, spawnDelay = 0): never {

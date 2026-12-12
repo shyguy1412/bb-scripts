@@ -1,4 +1,4 @@
-import { connect_to_nukeall } from '@/lib/services/nukeall';
+import { connect_to_nukeall } from '@/trash/kernel_old/services/nukeall';
 import { createDynamicContext } from '@/std/core/dynamic';
 import { getAllServers } from '@/std/net';
 

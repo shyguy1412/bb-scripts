@@ -13,8 +13,8 @@ export function getAllServers(dynamic: DynamicNS): string[] {
 }
 
 export function* consumePort(ns: DynamicNS, port: number) {
-    const handle = ns('getPortHandle', [port]);
-    while (!handle.empty()) {
-        yield handle.read();
+    const handle = ns('port.getHandle', [port]);
+    while (!handle.isEmpty()) {
+        yield handle.read() as unknown;
     }
 }

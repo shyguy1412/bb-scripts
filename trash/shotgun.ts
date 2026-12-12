@@ -1,9 +1,15 @@
-import { Hooks, Memo, respawn, useReactBurner } from '@/std/react-burner';
+import {
+    Hooks,
+    Memo,
+    ReactBurnerHooks,
+    respawn,
+    useReactBurner,
+} from '@/std/react-burner';
 
 import { Server } from 'NetscriptDefinitions';
 import { createDynamicContext, DynamicNS } from '@/std/core/dynamic';
 import { getAllServers } from '@/std/net';
-import { worker } from '@/scripts/run';
+import { worker } from '@/home/run';
 
 export async function main(_ns: NS) {
     // if (_ns.pid > 10000) {
@@ -130,7 +136,7 @@ function calculateBatch(ns: DynamicNS, target: string): Batch {
         const weakenThreads = Math.ceil(
             (hackThreads * ns('hackAnalyzeSecurity', [1]) +
                 growThreads * ns('growthAnalyzeSecurity', [1])) /
-                ns('weakenAnalyze', [1]),
+            ns('weakenAnalyze', [1]),
         ) + 1;
 
         const ram = (hackThreads * 1.7) + (growThreads + weakenThreads * 1.75);
@@ -154,10 +160,10 @@ function calculateBatch(ns: DynamicNS, target: string): Batch {
 
 function useWeaken(
     ns: DynamicNS,
-    hooks: Hooks,
+    hooks: ReactBurnerHooks,
     target: Memo<string>,
     hosts: Memo<Server[]>,
-    threads: Memo<{ weakenThreads: number }>,
+    threads: Memo<{ weakenThreads: number; }>,
 ) {
     const { useMemo } = hooks;
 
@@ -275,7 +281,7 @@ function getHost(
     ram: number,
     hosts: Memo<Server[]>,
 ): Server | undefined {
-    const h = hosts.useMutably((h) => h.find((h) => h.maxRam - h.ramUsed >= ram));
+    const h = hosts.use((h) => h.find((h) => h.maxRam - h.ramUsed >= ram));
     if (h) {
         h.ramUsed += ram;
     }
@@ -284,7 +290,7 @@ function getHost(
 
 function useBatch(
     ns: DynamicNS,
-    hooks: Hooks,
+    hooks: ReactBurnerHooks,
     target: Memo<string>,
     hosts: Memo<Server[]>,
 ) {

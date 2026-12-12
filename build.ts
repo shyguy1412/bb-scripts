@@ -74,7 +74,7 @@ const MetaImports: Plugin = {
 
 export const config: BuildOptions = {
     entryPoints: [
-        // "src/home/**/*.js",
+        'src/home/**/*.js',
         // 'src/servers/**/*.jsx',
         'src/home/**/*.ts',
         'src/home/**/*.tsx',
