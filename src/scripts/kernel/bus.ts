@@ -3,9 +3,9 @@
 //     name: string;
 // };
 
-import { KernelRuntime, respawn, suspend } from "@/scripts/kernel/runtime";
-import { DynamicNS } from "@/std/core/dynamic";
-import { NetscriptPort } from "NetscriptDefinitions";
+import { KernelRuntime, respawn, suspend } from '@/scripts/kernel/runtime';
+import { DynamicNS } from '@/std/core/dynamic';
+import { NetscriptPort } from 'NetscriptDefinitions';
 
 export type ResponseChannel<T> = (response: T) => void;
 
@@ -25,12 +25,14 @@ export type Request<T = string, D = any> = {
 
 export type RequestHandler<T> = (request: T) => void;
 
-export function create_service_interface<S extends Request, R = never>(service_port: number) {
+export function create_service_interface<S extends Request, R = never>(
+    service_port: number,
+) {
     const connect_to_typed_service = (runtime: KernelRuntime, response_port: number) =>
         connect_to_service<S, Response<R>>(runtime, service_port, response_port);
 
     const create_typed_request_channel = (ns: DynamicNS) =>
-        create_request_channel<S>(ns("port.getHandle", [service_port]));
+        create_request_channel<S>(ns('port.getHandle', [service_port]));
 
     const create_typed_response_channel = (ns: DynamicNS) =>
         create_response_channel<S, R>(ns);
@@ -45,12 +47,11 @@ export function create_service_interface<S extends Request, R = never>(service_p
 function connect_to_service<S extends Request, R extends Response>(
     runtime: KernelRuntime,
     service_port: number,
-    response_port: number
+    response_port: number,
 ) {
     /**
-     * 
-     * @param type 
-     * @param data 
+     * @param type
+     * @param data
      * @returns uuid to track the response
      */
     const typed_write_to_service = (type: S['type'], data: S['data']) =>
@@ -69,7 +70,6 @@ function connect_to_service<S extends Request, R extends Response>(
     ] as const;
 }
 
-
 function write_to_service<T extends string, D>(
     runtime: KernelRuntime,
     service_port: number,
@@ -83,13 +83,13 @@ function write_to_service<T extends string, D>(
         sender,
         data: arg,
     };
-    runtime.ns("port.write", [service_port, message]);
+    runtime.ns('port.write', [service_port, message]);
     return message.uuid;
 }
 
 function read_from_service<R extends Response>(runtime: KernelRuntime, uuid: string) {
     const { ns } = runtime;
-    const port = ns("port.getHandle", [ns("pid")]);
+    const port = ns('port.getHandle', [ns('pid')]);
 
     if (port.isEmpty()) {
         suspend(runtime);
@@ -97,35 +97,33 @@ function read_from_service<R extends Response>(runtime: KernelRuntime, uuid: str
 
     const response = port.read() as R;
 
-    if (response.uuid != uuid) respawn(runtime.ns);
+    if (response.uuid != uuid) { respawn(runtime.ns); }
 
     return response;
 }
 
-
 /**
  * Channel for incoming requests
- * @param ns 
- * @param service_name 
- * @returns 
+ * @param ns
+ * @param service_name
+ * @returns
  */
 export async function* create_request_channel<S extends Request>(
-    port: NetscriptPort
+    port: NetscriptPort,
 ): AsyncGenerator<S, void, undefined> {
-
     while (true) {
         while (!port.isEmpty()) {
             yield port.read();
-        };
+        }
         await port.nextWrite();
     }
 }
 
 /**
  * Channel to respond to incoming requests
- * @param ns 
- * @param port 
- * @returns 
+ * @param ns
+ * @param port
+ * @returns
  */
 function create_response_channel<S extends Request, R>(ns: DynamicNS) {
     return (request: S, data: R) => {
@@ -134,6 +132,6 @@ function create_response_channel<S extends Request, R>(ns: DynamicNS) {
             data,
         };
 
-        return ns("port.write", [request.sender, response]);
+        return ns('port.write', [request.sender, response]);
     };
 }

@@ -1,9 +1,9 @@
-import { useMemo } from "@/scripts/kernel/hooks/useMemo";
-import { KernelRuntime, respawn, suspend } from "@/scripts/kernel/runtime";
+import { useKernelMemo } from '@/scripts/kernel/hooks/useMemo';
+import { KernelRuntime, respawn, suspend } from '@/scripts/kernel/runtime';
 
 export function process(runtime: KernelRuntime) {
     const { ns } = runtime;
-    const oldMtime = useMemo(
+    const oldMtime = useKernelMemo(
         runtime,
         () => ns('getFileMetadata', [ns('self').filename])!.mtime,
         {},

@@ -136,7 +136,7 @@ function calculateBatch(ns: DynamicNS, target: string): Batch {
         const weakenThreads = Math.ceil(
             (hackThreads * ns('hackAnalyzeSecurity', [1]) +
                 growThreads * ns('growthAnalyzeSecurity', [1])) /
-            ns('weakenAnalyze', [1]),
+                ns('weakenAnalyze', [1]),
         ) + 1;
 
         const ram = (hackThreads * 1.7) + (growThreads + weakenThreads * 1.75);
@@ -163,7 +163,7 @@ function useWeaken(
     hooks: ReactBurnerHooks,
     target: Memo<string>,
     hosts: Memo<Server[]>,
-    threads: Memo<{ weakenThreads: number; }>,
+    threads: Memo<{ weakenThreads: number }>,
 ) {
     const { useMemo } = hooks;
 

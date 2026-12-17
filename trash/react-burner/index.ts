@@ -13,7 +13,7 @@ type GlobalState = {
     states: any[];
 };
 
-export function useReactBurner(ns: DynamicNS): ReactBurnerHooks & { rootPid: number; } {
+export function useReactBurner(ns: DynamicNS): ReactBurnerHooks & { rootPid: number } {
     const self = ns('self');
 
     let cur = 0;
@@ -53,7 +53,7 @@ export function useReactBurner(ns: DynamicNS): ReactBurnerHooks & { rootPid: num
     return {
         ...Object.fromEntries(boundHooks) as ReactBurnerHooks,
         rootPid: global.rootPid,
-        ...global.extra
+        ...global.extra,
     };
 }
 

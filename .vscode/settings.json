@@ -4,6 +4,7 @@
     "deno.disablePaths": ["./src"],
     "deno.config": "./deno.jsonc",
     "editor.formatOnSave": true,
+    "editor.defaultFormatter": "denoland.vscode-deno",
     "js/ts.tsdk.path": "node_modules/typescript/lib",
     "js/ts.tsdk.promptToUseWorkspaceVersion": true
 }

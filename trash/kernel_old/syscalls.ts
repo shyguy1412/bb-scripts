@@ -1,9 +1,9 @@
-import { KERNEL_PORT } from "@/trash/kernel_old";
-import { DynamicNS } from "@/std/core/dynamic";
-import { respawn } from "@/std/react-burner";
+import { KERNEL_PORT } from '@/trash/kernel_old';
+import { DynamicNS } from '@/std/core/dynamic';
+import { respawn } from '@/std/react-burner';
 
 export function suspend(ns: DynamicNS, amount: number) {
-    ns("port.write", [KERNEL_PORT, { type: "suspend", task: ns("pid"), amount }]);
+    ns('port.write', [KERNEL_PORT, { type: 'suspend', task: ns('pid'), amount }]);
 
     // const task = taskMemo.snapshot();
     // task.due = performance.now() + amount;
@@ -16,4 +16,4 @@ export function suspend(ns: DynamicNS, amount: number) {
     // const actualWait = minWait > 20 ? minWait : 0;
     // respawn(ns, actualWait);
     respawn(ns);
-};
+}

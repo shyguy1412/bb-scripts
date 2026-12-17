@@ -9,7 +9,7 @@ import { useReactBurner } from '@/std/react-burner';
 //the kernel pushes data to a queue for the corresponding task
 //the task can then call receive() to get a generator over these messages
 
-type CountReporterMessage = ApiMessage<{ reset: undefined; }>;
+type CountReporterMessage = ApiMessage<{ reset: undefined }>;
 
 export const useApi = (ns: DynamicNS, rootPid: number) => (msg: CountReporterMessage) => {
     ns('writePort', [rootPid, msg]);

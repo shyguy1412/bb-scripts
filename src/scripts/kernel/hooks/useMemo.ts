@@ -1,4 +1,4 @@
-import { KernelRuntime, respawn, useState } from "@/scripts/kernel/runtime";
+import { KernelRuntime, respawn, useKernelState } from '@/scripts/kernel/runtime';
 
 const ID_SYMBOL = Symbol();
 // const VALUE_SYMBOL = Symbol();
@@ -10,7 +10,7 @@ export type Memo<T> = {
 };
 
 type MemoArgs<T extends Record<string, Memo<any>>> = {
-    [K in keyof T]: T[K]["value"];
+    [K in keyof T]: T[K]['value'];
 };
 
 type MemoState<T> = {
@@ -21,7 +21,7 @@ type MemoState<T> = {
 };
 
 /** The primary hook. It takes care of memoization and freeing ram after ns calls */
-export function useMemo<T, D extends Record<string, Memo<any>>>(
+export function useKernelMemo<T, D extends Record<string, Memo<any>>>(
     runtime: KernelRuntime,
     init: (
         v: D extends Record<string, Memo<any>> ? MemoArgs<D> : undefined,
@@ -30,7 +30,7 @@ export function useMemo<T, D extends Record<string, Memo<any>>>(
     dependencies?: D,
     shouldRespawnOnCompletion = true,
 ): Memo<T> {
-    const [state, id] = useState<MemoState<T>>(runtime, {});
+    const [state, id] = useKernelState<MemoState<T>>(runtime, {});
 
     const deps = Object
         .values(dependencies ?? { [ID_SYMBOL]: crypto.randomUUID() })
@@ -56,4 +56,4 @@ export function useMemo<T, D extends Record<string, Memo<any>>>(
         value: state.v!,
         invalidate: () => state.d = [],
     };
-};
+}

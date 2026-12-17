@@ -1,12 +1,9 @@
-
 import { Server } from 'NetscriptDefinitions';
 import { createDynamicContext, DynamicNS } from '@/std/core/dynamic';
 import { getAllServers } from '@/std/net';
 import { worker } from '@/home/run';
 import { KernelRuntime, respawn } from '@/scripts/kernel/runtime';
-import { Memo, useMemo } from '@/scripts/kernel/hooks/useMemo';
-
-
+import { Memo, useKernelMemo } from '@/scripts/kernel/hooks/useMemo';
 
 export async function process(runtime: KernelRuntime) {
     // if (_ns.pid > 10000) {
@@ -17,16 +14,17 @@ export async function process(runtime: KernelRuntime) {
 
     const ns = runtime.ns;
 
-    const allServers = useMemo(runtime, () => getAllServers(ns), {});
+    const allServers = useKernelMemo(runtime, () => getAllServers(ns), {});
 
-    const nukedServers = useMemo(runtime, ({ servers }) =>
+    const nukedServers = useKernelMemo(runtime, ({ servers }) =>
         servers
             .map((s) => ns('getServer', [s]))
             .filter((s) => s.hasAdminRights)
             .filter((s) => s.hostname != 'home')
             .sort((a, b) => b.maxRam - a.maxRam), { servers: allServers });
 
-    const target = useMemo(runtime,
+    const target = useKernelMemo(
+        runtime,
         ({ nukedServers }) =>
             nukedServers.sort((a, b) =>
                 ((b.moneyMax! / b.minDifficulty!) *
@@ -37,26 +35,31 @@ export async function process(runtime: KernelRuntime) {
             )!.hostname,
         { nukedServers },
     );
-    // const target = useMemo(runtime, 
+    // const target = useMemo(runtime,
     //     ({ servers }) => servers.find((s) => s.hostname == 'phantasy')!.hostname,
     //     { servers: nukedServers },
     // );
 
-    const prepData = useMemo(runtime, ({ target }) => prepWorkers(ns, target), { target });
+    const prepData = useKernelMemo(runtime, ({ target }) => prepWorkers(ns, target), {
+        target,
+    });
 
     useWeaken(runtime, target, nukedServers, prepData);
 
-    const prep = useMemo(runtime, ({ prepData }) => prepData.batch, { prepData });
-    const remainder = useMemo(runtime,
+    const prep = useKernelMemo(runtime, ({ prepData }) => prepData.batch, { prepData });
+    const remainder = useKernelMemo(
+        runtime,
         ({ prepData: { count } }) => ({ count: count }),
-        { prepData },
+        {
+            prepData,
+        },
     );
 
-    const dispatch = useMemo(runtime, () => ({ isDispatched: false }), {});
+    const dispatch = useKernelMemo(runtime, () => ({ isDispatched: false }), {});
 
     const launchBatch = useBatch(runtime, target, nukedServers);
 
-    useMemo(runtime, ({ prep, remainder, dispatch }) => {
+    useKernelMemo(runtime, ({ prep, remainder, dispatch }) => {
         console.log(remainder, prep);
 
         if (remainder.count == 0) {
@@ -81,16 +84,20 @@ export async function process(runtime: KernelRuntime) {
         respawn(ns, i!.value);
     }, { prep, remainder, dispatch });
 
-    useMemo(runtime, () => console.log('should be prepped'), { prep });
+    useKernelMemo(runtime, () => console.log('should be prepped'), { prep });
 
-    const batch = useMemo(runtime, ({ target }) => calculateBatch(ns, target), { target });
+    const batch = useKernelMemo(runtime, ({ target }) => calculateBatch(ns, target), {
+        target,
+    });
 
     // console.log('should be prepped', batch.useMutably((_) => _));
 
-    useMemo(runtime, ({ batch }) => console.log('batching with ', { batch }), { batch });
-    const queue = useMemo(runtime, () => [] as number[], {});
+    useKernelMemo(runtime, ({ batch }) => console.log('batching with ', { batch }), {
+        batch,
+    });
+    const queue = useKernelMemo(runtime, () => [] as number[], {});
 
-    useMemo(runtime, ({ batch, dispatch, queue }) => {
+    useKernelMemo(runtime, ({ batch, dispatch, queue }) => {
         const iter = launchBatch(batch);
         let i: IteratorResult<number, number>;
         while ((i = iter.next(), !i.done)) {
@@ -127,7 +134,7 @@ function calculateBatch(ns: DynamicNS, target: string): Batch {
         const weakenThreads = Math.ceil(
             (hackThreads * ns('hackAnalyzeSecurity', [1]) +
                 growThreads * ns('growthAnalyzeSecurity', [1])) /
-            ns('weakenAnalyze', [1]),
+                ns('weakenAnalyze', [1]),
         ) + 1;
 
         const ram = (hackThreads * 1.7) + (growThreads + weakenThreads * 1.75);
@@ -153,19 +160,19 @@ function useWeaken(
     runtime: KernelRuntime,
     target: Memo<string>,
     hosts: Memo<Server[]>,
-    threads: Memo<{ weakenThreads: number; }>,
+    threads: Memo<{ weakenThreads: number }>,
 ) {
     const ns = runtime.ns;
-    const remainder = useMemo(runtime,
+    const remainder = useKernelMemo(
+        runtime,
         ({ threads: { weakenThreads } }) => ({ threads: weakenThreads }),
         { threads },
     );
-    const time = useMemo(runtime,
-        ({ target }) => ns('getWeakenTime', [target]),
-        { target },
-    );
+    const time = useKernelMemo(runtime, ({ target }) => ns('getWeakenTime', [target]), {
+        target,
+    });
 
-    useMemo(runtime, ({
+    useKernelMemo(runtime, ({
         remainder,
         hosts,
         time,
@@ -213,7 +220,7 @@ function useWeaken(
         }
     }, { remainder, target, hosts, time });
 
-    useMemo(runtime, ({ threads: { weakenThreads }, time }) => {
+    useKernelMemo(runtime, ({ threads: { weakenThreads }, time }) => {
         if (!weakenThreads) {
             return;
         }
@@ -286,7 +293,7 @@ function useBatch(
         weakenTime,
         growTime,
         hackTime,
-    } = useMemo(runtime, ({ target }) => ({
+    } = useKernelMemo(runtime, ({ target }) => ({
         weakenTime: ns('getWeakenTime', [target]),
         growTime: ns('getGrowTime', [target]),
         hackTime: ns('getHackTime', [target]),

@@ -9,6 +9,7 @@
     "links": ["../../deno/esbuild-bitburner-plugin/"],
     // "exclude": ["./src/*"],
     "fmt": {
+        "exclude": ["NetscriptDefinitions.d.ts"],
         "indentWidth": 4,
         "lineWidth": 90,
         "useTabs": false,

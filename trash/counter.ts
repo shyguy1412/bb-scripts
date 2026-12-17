@@ -1,4 +1,4 @@
-import { KernelRuntime, useState } from "@/scripts/kernel/runtime";
+import { KernelRuntime, useState } from '@/scripts/kernel/runtime';
 
 export function process(runtime: KernelRuntime) {
     const [state] = useState(runtime, { num: 0 });

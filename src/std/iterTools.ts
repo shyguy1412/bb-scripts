@@ -11,5 +11,5 @@ export function range(to: number): Generator<number, void, never>;
 export function range(from: number, to: number): Generator<number, void, never>;
 export function* range(fromOrTo: number, to?: number): Generator<number, void, never> {
     let [start, end] = to == undefined ? [0, fromOrTo] : [fromOrTo, to];
-    for (let i = start; i < end; i++) yield i;
+    for (let i = start; i < end; i++) { yield i; }
 }

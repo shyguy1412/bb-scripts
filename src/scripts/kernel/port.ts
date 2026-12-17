@@ -6,7 +6,9 @@
 export let reservedPorts = 0;
 let reservationLock = false;
 export function reservePort() {
-    if (reservationLock) throw new Error("Can not reserve ports after runtime was initialised");
+    if (reservationLock) {
+        throw new Error('Can not reserve ports after runtime was initialised');
+    }
     return ++reservedPorts;
 }
 queueMicrotask(() => reservationLock = false);
